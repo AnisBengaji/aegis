@@ -14,38 +14,7 @@ Everything runs on your own machine with no cloud dependency. The core research 
 
 ## Architecture
 
-```mermaid
-flowchart TB
-    subgraph L1["1 · SENSE"]
-        A[Network traffic] --> B[Suricata]
-        B --> C[eve.json flows]
-        C --> D["Feature extraction<br/>(live_features.py)"]
-    end
-    subgraph L2["2 · DETECT"]
-        D --> E["Classifier<br/>known attack families"]
-        D --> F["Autoencoder<br/>anomaly / zero-day<br/>calibrated on local normal"]
-        E --> G{Attack?}
-        F --> G
-        G -->|yes| H["SHAP explanation<br/>+ family prediction"]
-    end
-    subgraph L3["3 · REASON"]
-        H --> I["Hybrid RAG<br/>ATT&CK + runbooks"]
-        I --> J["LLM analyst · Ollama"]
-        J --> K["Validated incident<br/>severity · MITRE · action · confidence"]
-    end
-    subgraph L4["4 · RESPOND"]
-        K --> M["Confidence gate<br/>(false-positive filter)"]
-        M --> N["Escalation ladder<br/>+ allowlist"]
-        N --> O[("nftables<br/>monitor / alert / rate-limit / block")]
-    end
-    subgraph L5["5 · LEARN"]
-        K --> P[incidents.jsonl]
-        O --> Q[actions.jsonl]
-        P --> R["Feedback &<br/>baseline recalibration"]
-        Q --> R
-    end
-    R -.->|retrain / recalibrate| L2
-```
+![Aegis architecture](docs/aegis_pipeline.png)
 
 ## How it works
 
