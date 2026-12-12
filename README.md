@@ -111,11 +111,6 @@ the allowlist, the fallback, the knowledge-base lookup, and train/serve feature 
 Python · scikit-learn (RandomForest, MLPRegressor autoencoder) · SHAP · Ollama (local LLM) ·
 rank-bm25 + embeddings (hybrid RAG) · Suricata · nftables · pydantic · Docker.
 
-## Limitations & future work
-
-Flow-level detection cannot see packet payloads, so content attacks inside normal-looking flows and
-zero-interaction scans against filtered hosts are out of scope (pair with Suricata signatures). Planned:
-persistent escalation state (Redis), Prometheus metrics + a SOC dashboard, and model-drift monitoring.
 
 ## Note on data
 
