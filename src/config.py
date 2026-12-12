@@ -17,9 +17,11 @@ DEFAULTS = {
               "live_bundle": "models/aegis_live_bundle.joblib",
               "kb": "kb"},
     "responder": {"block_conf": 0.80, "ratelimit_conf": 0.60, "escalate_after": 3,
-                  "enforce": False, "allowlist": [], "ttl": 3600},
+                  "enforce": False, "allowlist": [], "ttl": 3600,
+                  "state": "aegis_state.db", "offence_window": 86400},
     "sensor": {"eve": "/var/log/suricata/eve.json", "window": 300,
                "dedup_by": "src", "workers": 2},
+    "metrics": {"enabled": True, "port": 9109},
 }
 
 

@@ -1,0 +1,22 @@
+# Monitoring stack for Aegis: Prometheus scrapes the sensor's /metrics,
+# Grafana visualizes it. Run the sensor on the host with metrics enabled, then:
+#   cd monitoring && docker compose up -d
+#   Grafana: http://localhost:3000  (admin / admin)  -> import grafana-dashboard.json
+services:
+  prometheus:
+    image: prom/prometheus:latest
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "9090:9090"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  grafana:
+    image: grafana/grafana:latest
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_AUTH_ANONYMOUS_ENABLED=true
+      - GF_AUTH_ANONYMOUS_ORG_ROLE=Admin
+

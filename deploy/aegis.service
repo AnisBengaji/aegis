@@ -1,0 +1,28 @@
+[Unit]
+Description=Aegis AI-Driven NDR sensor
+Documentation=https://github.com/AnisBengaji/aegis
+# start after the network is up and after Suricata (which produces eve.json)
+After=network-online.target suricata.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+# root so it can read Suricata's eve.json and apply nftables rules.
+# To run least-privilege instead, see the hardening note in deploy/install.sh.
+User=root
+WorkingDirectory=/opt/aegis
+EnvironmentFile=/etc/aegis/aegis.env
+ExecStart=/opt/aegis/.venv/bin/python /opt/aegis/aegis_sensor.py --eve /var/log/suricata/eve.json
+Restart=on-failure
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+# modest hardening: the service may only write inside its own directory
+ReadWritePaths=/opt/aegis
+PrivateTmp=true
+ProtectControlGroups=true
+ProtectKernelModules=true
+
+[Install]
+WantedBy=multi-user.target

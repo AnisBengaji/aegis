@@ -35,6 +35,7 @@ from rag import KnowledgeBase
 from analyst import Analyst
 from respond import Responder, SETUP_COMMANDS, rollback_commands
 from config import load as load_config
+import metrics
 
 CFG = load_config()
 
@@ -92,6 +93,8 @@ def main():
                     help="print the one-time nftables scaffold and exit")
     ap.add_argument("--rollback", metavar="SRC|all",
                     help="print commands to lift a block for a source (or all) and exit")
+    ap.add_argument("--no-metrics", action="store_true", help="disable the Prometheus endpoint")
+    ap.add_argument("--metrics-port", type=int, default=CFG["metrics"]["port"])
     a = ap.parse_args()
 
     if a.setup_firewall:
@@ -116,9 +119,14 @@ def main():
     if not pathlib.Path(path).exists():
         raise SystemExit(f"eve.json not found: {path} (is Suricata running / is the path right?)")
 
+    metrics_on = False
+    if CFG["metrics"]["enabled"] and not a.no_metrics:
+        metrics_on = metrics.start(a.metrics_port)
+
     print(f"aegis sensor on {path}  [{'replay' if a.replay else 'live'}]"
           f"{'  [ENFORCING]' if (a.enforce or r['enforce']) else '  [dry-run]'}  "
-          f"model={analyst.model}  workers={a.workers}\n")
+          f"model={analyst.model}  workers={a.workers}  "
+          f"metrics={'http://:' + str(a.metrics_port) + '/metrics' if metrics_on else 'off'}\n")
 
     q = queue.Queue(maxsize=1000)
     cache, cache_lock = {}, threading.Lock()
@@ -140,12 +148,22 @@ def main():
             with cache_lock:
                 inc = cache.get(sig)
                 hit = inc is not None
-            if not hit:
+            if hit:
+                metrics.CACHE_HITS.inc()
+            else:
                 # vector is logged (for the retrain loop) but not sent to the LLM
+                t0 = time.time()
                 inc = analyst.triage(ev, log_extra={"vector": vector})
+                metrics.TRIAGE.observe(time.time() - t0)
                 with cache_lock:
                     cache[sig] = inc
             act = responder.decide(inc, source=ev["src_ip"])
+            metrics.INCIDENTS.inc()
+            metrics.ACTIONS.labels(act["tier"]).inc()
+            metrics.FAMILY.labels(ev.get("predicted_family") or "-").inc()
+            if "Rule-based triage" in inc.summary:
+                metrics.FALLBACK.inc()
+            metrics.QUEUE.set(q.qsize())
             with counts_lock:
                 if hit:
                     counts["cached"] += 1
@@ -174,6 +192,7 @@ def main():
             if ev.get("event_type") != "flow":
                 continue
             flows += 1
+            metrics.FLOWS.inc()
 
             core, meta = features_from_suricata(ev)
             if not scorable(meta):
@@ -199,9 +218,11 @@ def main():
                         "top_features": det.explain(Xs[0:1])}
             try:
                 q.put_nowait((evidence, vec))       # hand off to a worker (non-blocking)
+                metrics.QUEUE.set(q.qsize())
                 with counts_lock:
                     counts["alerts"] += 1
             except queue.Full:
+                metrics.DROPPED.inc()
                 with counts_lock:
                     counts["dropped"] += 1          # backpressure: workers behind, shed load
 
