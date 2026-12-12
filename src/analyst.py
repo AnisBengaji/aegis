@@ -9,6 +9,7 @@ import os
 import json
 import datetime
 import pathlib
+import threading
 from enum import Enum
 import requests
 from pydantic import BaseModel, field_validator
@@ -105,6 +106,7 @@ class Analyst:
         self.model = model or os.environ.get("ANALYST_MODEL", "qwen3:8b")
         self.host = host or _ollama()
         self.log = pathlib.Path(log)
+        self._loglock = threading.Lock()
         self.techs = "\n".join(f"  {k}: {v}" for k, v in MITRE.items())
 
     def _system(self, context):
@@ -151,7 +153,7 @@ class Analyst:
             confidence=round(s, 2),
             summary="Rule-based triage from detector score + family (LLM output unavailable or invalid).")
 
-    def triage(self, ev):
+    def triage(self, ev, log_extra=None):
         hits = []
         if self.kb:
             # authoritative family doc first, then hybrid-retrieved extras
@@ -172,6 +174,8 @@ class Analyst:
                "evidence": ev,
                "retrieved": [h.get("technique") for h in hits],
                "incident": inc.model_dump()}
-        with self.log.open("a") as f:
+        if log_extra:
+            rec.update(log_extra)          # e.g. the feature vector, for the retrain loop
+        with self._loglock, self.log.open("a") as f:
             f.write(json.dumps(rec) + "\n")
         return inc

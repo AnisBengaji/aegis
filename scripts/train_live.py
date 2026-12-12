@@ -1,12 +1,16 @@
 """Train the LIVE detector on a NetFlow-V2 dataset (features computable from
 Suricata), and export models/aegis_live_bundle.joblib.
 
-    python scripts/train_live.py data/NF-UNSW-NB15-V2.parquet [SAMPLE]
+    python scripts/train_live.py data/NF-UNSW-NB15-V2.parquet
+    python scripts/train_live.py data/NF-UNSW-NB15-V2.parquet --feedback feedback.jsonl
 
 The bundle has the same shape as the offline one, so detector.py loads it
 unchanged; only the feature set differs (the live, Suricata-computable one).
+With --feedback, operator corrections are folded back in (the Learn loop).
 """
 import sys
+import json
+import argparse
 import pathlib
 import numpy as np
 import pandas as pd
@@ -27,10 +31,14 @@ def load_any(path):
 
 
 def main():
-    if len(sys.argv) < 2:
-        raise SystemExit("usage: python scripts/train_live.py <netflow.parquet|csv> [SAMPLE]")
-    path = sys.argv[1]
-    sample = int(sys.argv[2]) if len(sys.argv) > 2 else 300_000
+    ap = argparse.ArgumentParser()
+    ap.add_argument("data")
+    ap.add_argument("--sample", type=int, default=300_000)
+    ap.add_argument("--feedback", help="feedback.jsonl of operator corrections to fold in")
+    ap.add_argument("--feedback-weight", type=int, default=50,
+                    help="times to replicate each correction so a few examples actually matter")
+    a = ap.parse_args()
+    path, sample = a.data, a.sample
 
     raw = load_any(path)
     raw.columns = [c.strip().lower() for c in raw.columns]
@@ -45,6 +53,20 @@ def main():
     # core fields -> shared vectorizer (same function the sensor uses)
     X = pd.DataFrame([vectorize(features_from_netflow(r)) for r in raw.to_dict("records")],
                      columns=LIVE_FEATURES).astype(float)
+
+    # ---- fold in operator corrections (the feedback / Learn loop) ----
+    if a.feedback and (ROOT / a.feedback).exists():
+        fb = [json.loads(l) for l in (ROOT / a.feedback).read_text().splitlines() if l.strip()]
+        if fb:
+            rows = pd.DataFrame([f["vector"] for f in fb]).reindex(columns=LIVE_FEATURES,
+                                                                   fill_value=0).astype(float)
+            rows = pd.concat([rows] * max(1, a.feedback_weight), ignore_index=True)
+            fb_y = np.array([f["label"] for f in fb] * max(1, a.feedback_weight))
+            fb_fam = np.array([f["family"] for f in fb] * max(1, a.feedback_weight))
+            X = pd.concat([X, rows], ignore_index=True)
+            y = np.concatenate([y, fb_y])
+            fam = np.concatenate([fam, fb_fam])
+            print(f"folded in {len(fb)} corrections x{a.feedback_weight} = {len(fb)*a.feedback_weight} rows")
 
     itr, _ = train_test_split(np.arange(len(X)), test_size=0.3, random_state=42, stratify=y)
     scaler = StandardScaler().fit(X.iloc[itr].to_numpy())

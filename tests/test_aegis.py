@@ -7,9 +7,10 @@ import pytest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT))
 
 from analyst import Incident, Analyst, FAMILY_TO_MITRE, _query_from
-from respond import Responder
+from respond import Responder, rollback_commands
 from rag import KnowledgeBase
 from live_features import features_from_netflow, features_from_suricata, vectorize, LIVE_FEATURES
 import config
@@ -56,6 +57,50 @@ def test_allowlist_never_blocks():
     assert act["tier"] == "alert" and act["command"] is None and act["allowlisted"]
 
 
+def test_block_uses_timeout_set():
+    r = Responder(ttl=60, log="/tmp/_a.jsonl")
+    cmd = r.decide(mk("critical", "block", 0.99), source="5.5.5.5")["command"]
+    assert "add element inet aegis blocked" in cmd and "timeout 60s" in cmd and "5.5.5.5" in cmd
+
+
+def test_rollback_commands():
+    one = rollback_commands("1.2.3.4")
+    assert any("delete element" in c and "1.2.3.4" in c for c in one)
+    assert all("flush set" in c for c in rollback_commands("all"))
+
+
+def test_state_store_persists_and_decays(tmp_path):
+    from state import StateStore
+    db = str(tmp_path / "s.db")
+    s = StateStore(db)
+    assert s.bump("x", 1000) == 1
+    assert s.bump("x", 1000) == 2
+    del s
+    s2 = StateStore(db)                      # reopen: count survived the restart
+    assert s2.bump("x", 1000) == 3
+    assert s2.bump("x", 0) == 1              # window elapsed -> ladder resets
+
+
+def test_persistent_escalation_survives_restart(tmp_path):
+    db = str(tmp_path / "r.db")
+    log = str(tmp_path / "a.jsonl")
+    r = Responder(escalate_after=3, state=db, log=log)
+    tiers = [r.decide(mk("medium", "rate-limit", 0.7), source="7.7.7.7")["tier"] for _ in range(3)]
+    assert tiers == ["rate-limit", "rate-limit", "block"]
+    r2 = Responder(escalate_after=3, state=db, log=log)   # fresh process, same db
+    assert r2.decide(mk("medium", "rate-limit", 0.7), source="7.7.7.7")["tier"] == "block"
+
+
+def test_cache_signature_groups_similar_detections():
+    import aegis_sensor
+    a = {"predicted_family": "dos", "classifier_score": 0.97, "proto": "udp",
+         "dest_port": 53, "top_features": [{"feature": "pkts_per_ms"}, {"feature": "f_syn"}]}
+    b = dict(a, classifier_score=0.99, dest_port=80)   # same family/bucket/features, 0.9x
+    c = dict(a, predicted_family="reconnaissance")      # different family
+    assert aegis_sensor.signature(a) == aegis_sensor.signature(b)
+    assert aegis_sensor.signature(a) != aegis_sensor.signature(c)
+
+
 # ---- analyst fallback + query ----------------------------------------------
 def test_fallback_uses_family_map():
     a = Analyst(kb=None, log="/tmp/_i.jsonl")
@@ -89,16 +134,31 @@ def test_feature_keys_are_stable():
 
 
 def test_netflow_and_suricata_agree():
-    # a TCP flow described in both schemas must vectorize identically
+    # a TCP flow described in both schemas must vectorize identically,
+    # including the directional TCP flags
     nf = {"protocol": 6, "l4_dst_port": 443, "flow_duration_milliseconds": 2000,
-          "in_bytes": 800, "out_bytes": 1500, "in_pkts": 8, "out_pkts": 10, "tcp_flags": 24}
+          "in_bytes": 800, "out_bytes": 1500, "in_pkts": 8, "out_pkts": 10,
+          "tcp_flags": 24, "client_tcp_flags": 26, "server_tcp_flags": 18}
     suri = {"proto": "TCP", "dest_port": 443,
             "flow": {"age": 2.0, "bytes_toserver": 800, "bytes_toclient": 1500,
                      "pkts_toserver": 8, "pkts_toclient": 10},
-            "tcp": {"tcp_flags": "18"}}  # 0x18 = 24
+            "tcp": {"tcp_flags": "18", "tcp_flags_ts": "1a", "tcp_flags_tc": "12"}}
     v_nf = vectorize(features_from_netflow(nf))
     v_su = vectorize(features_from_suricata(suri)[0])
     assert v_nf == v_su
+
+
+def test_flag_decomposition_separates_scan_from_handshake():
+    # SYN-only, one-way, no response  ->  looks like a scan
+    scan = vectorize(features_from_netflow(
+        {"protocol": 6, "in_pkts": 2, "out_pkts": 0, "in_bytes": 120, "out_bytes": 0,
+         "client_tcp_flags": 2, "server_tcp_flags": 0, "tcp_flags": 2}))
+    # full handshake, two-way  ->  looks normal
+    normal = vectorize(features_from_netflow(
+        {"protocol": 6, "in_pkts": 8, "out_pkts": 10, "in_bytes": 800, "out_bytes": 1500,
+         "client_tcp_flags": 26, "server_tcp_flags": 18, "tcp_flags": 24}))
+    assert scan["c_syn"] == 1.0 and scan["s_ack"] == 0.0 and scan["pkt_symmetry"] > 0.6
+    assert normal["s_ack"] == 1.0 and abs(normal["pkt_symmetry"]) < 0.2
 
 
 # ---- config ----------------------------------------------------------------
@@ -107,4 +167,3 @@ def test_config_defaults_and_shape():
     assert cfg["responder"]["block_conf"] == 0.80
     assert cfg["sensor"]["dedup_by"] == "src"
     assert "allowlist" in cfg["responder"]
-

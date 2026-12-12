@@ -16,9 +16,10 @@ DEFAULTS = {
     "paths": {"bundle": "models/aegis_bundle.joblib",
               "live_bundle": "models/aegis_live_bundle.joblib",
               "kb": "kb"},
-    "responder": {"block_conf": 0.80, "ratelimit_conf": 0.60,
-                  "escalate_after": 3, "enforce": False, "allowlist": []},
-    "sensor": {"eve": "/var/log/suricata/eve.json", "window": 300, "dedup_by": "src"},
+    "responder": {"block_conf": 0.80, "ratelimit_conf": 0.60, "escalate_after": 3,
+                  "enforce": False, "allowlist": [], "ttl": 3600},
+    "sensor": {"eve": "/var/log/suricata/eve.json", "window": 300,
+               "dedup_by": "src", "workers": 2},
 }
 
 
