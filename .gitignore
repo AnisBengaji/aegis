@@ -1,0 +1,17 @@
+# envs / caches
+.venv/
+__pycache__/
+*.pyc
+
+# data & model artifacts (large / licensed / regenerable — keep local, not in git)
+data/
+models/
+kb/
+
+# runtime output
+logs/
+*.jsonl
+
+# archives
+*.zip
+.ipynb_checkpoints/

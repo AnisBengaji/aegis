@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+models/
+data/
+kb/
+logs/
+*.jsonl
+notebooks/
+.git/
+

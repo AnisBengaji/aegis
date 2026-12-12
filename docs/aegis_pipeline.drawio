@@ -1,0 +1,104 @@
+<mxfile host="app.diagrams.net" type="device">
+  <diagram name="Aegis pipeline" id="aegis-pipeline">
+    <mxGraphModel dx="900" dy="700" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <mxCell id="t" value="Aegis — AI-Driven Network Detection &amp; Response" style="text;html=1;fontSize=18;fontStyle=1;align=center;" vertex="1" parent="1">
+          <mxGeometry x="120" y="10" width="560" height="30" as="geometry" />
+        </mxCell>
+
+        <!-- Layer 1 Sense -->
+        <mxCell id="b1" value="1 · SENSE" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EFEFEF;strokeColor=#878787;verticalAlign=top;fontStyle=1;fontSize=13;align=left;spacingLeft=10;spacingTop=6;" vertex="1" parent="1">
+          <mxGeometry x="100" y="50" width="560" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="c11" value="Suricata" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#5E5E5E;" vertex="1" parent="1">
+          <mxGeometry x="120" y="95" width="150" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="c12" value="eve.json flows" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#5E5E5E;" vertex="1" parent="1">
+          <mxGeometry x="300" y="95" width="150" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="c13" value="Feature extraction&#10;(live_features.py)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#5E5E5E;" vertex="1" parent="1">
+          <mxGeometry x="480" y="95" width="160" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="e11" style="endArrow=block;html=1;strokeColor=#5E5E5E;" edge="1" parent="1" source="c11" target="c12"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e12" style="endArrow=block;html=1;strokeColor=#5E5E5E;" edge="1" parent="1" source="c12" target="c13"><mxGeometry relative="1" as="geometry" /></mxCell>
+
+        <!-- Layer 2 Detect -->
+        <mxCell id="b2" value="2 · DETECT" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E6F1FB;strokeColor=#185FA5;verticalAlign=top;fontStyle=1;fontSize=13;align=left;spacingLeft=10;spacingTop=6;" vertex="1" parent="1">
+          <mxGeometry x="100" y="200" width="560" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="c21" value="Classifier&#10;known families" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#185FA5;" vertex="1" parent="1">
+          <mxGeometry x="120" y="245" width="150" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="c22" value="Autoencoder&#10;anomaly / zero-day" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#185FA5;" vertex="1" parent="1">
+          <mxGeometry x="300" y="245" width="150" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="c23" value="SHAP + family" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#185FA5;" vertex="1" parent="1">
+          <mxGeometry x="480" y="245" width="160" height="44" as="geometry" />
+        </mxCell>
+
+        <!-- Layer 3 Reason -->
+        <mxCell id="b3" value="3 · REASON" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EEEDFE;strokeColor=#534AB7;verticalAlign=top;fontStyle=1;fontSize=13;align=left;spacingLeft=10;spacingTop=6;" vertex="1" parent="1">
+          <mxGeometry x="100" y="350" width="560" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="c31" value="Hybrid RAG&#10;ATT&amp;CK + runbooks" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#534AB7;" vertex="1" parent="1">
+          <mxGeometry x="120" y="395" width="150" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="c32" value="LLM analyst&#10;(Ollama)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#534AB7;" vertex="1" parent="1">
+          <mxGeometry x="300" y="395" width="150" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="c33" value="Validated incident&#10;severity · MITRE · action" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#534AB7;" vertex="1" parent="1">
+          <mxGeometry x="480" y="395" width="160" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="e31" style="endArrow=block;html=1;strokeColor=#534AB7;" edge="1" parent="1" source="c31" target="c32"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e32" style="endArrow=block;html=1;strokeColor=#534AB7;" edge="1" parent="1" source="c32" target="c33"><mxGeometry relative="1" as="geometry" /></mxCell>
+
+        <!-- Layer 4 Respond -->
+        <mxCell id="b4" value="4 · RESPOND" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E1F5EE;strokeColor=#0F6E56;verticalAlign=top;fontStyle=1;fontSize=13;align=left;spacingLeft=10;spacingTop=6;" vertex="1" parent="1">
+          <mxGeometry x="100" y="500" width="560" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="c41" value="Confidence gate&#10;(FP filter)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#0F6E56;" vertex="1" parent="1">
+          <mxGeometry x="120" y="545" width="150" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="c42" value="Escalation ladder&#10;+ allowlist" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#0F6E56;" vertex="1" parent="1">
+          <mxGeometry x="300" y="545" width="150" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="c43" value="nftables&#10;monitor/alert/block" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#0F6E56;" vertex="1" parent="1">
+          <mxGeometry x="480" y="545" width="160" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="e41" style="endArrow=block;html=1;strokeColor=#0F6E56;" edge="1" parent="1" source="c41" target="c42"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="e42" style="endArrow=block;html=1;strokeColor=#0F6E56;" edge="1" parent="1" source="c42" target="c43"><mxGeometry relative="1" as="geometry" /></mxCell>
+
+        <!-- Layer 5 Learn -->
+        <mxCell id="b5" value="5 · LEARN" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FAEEDA;strokeColor=#854F0B;verticalAlign=top;fontStyle=1;fontSize=13;align=left;spacingLeft=10;spacingTop=6;" vertex="1" parent="1">
+          <mxGeometry x="100" y="650" width="560" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="c51" value="incidents.jsonl" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#854F0B;" vertex="1" parent="1">
+          <mxGeometry x="120" y="695" width="150" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="c52" value="actions.jsonl" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#854F0B;" vertex="1" parent="1">
+          <mxGeometry x="300" y="695" width="150" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="c53" value="Recalibrate /&#10;retrain" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#854F0B;" vertex="1" parent="1">
+          <mxGeometry x="480" y="695" width="160" height="44" as="geometry" />
+        </mxCell>
+
+        <!-- Layer-to-layer arrows -->
+        <mxCell id="L12" style="endArrow=block;html=1;strokeWidth=2;strokeColor=#444444;" edge="1" parent="1" source="b1" target="b2"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="L23" style="endArrow=block;html=1;strokeWidth=2;strokeColor=#444444;" edge="1" parent="1" source="b2" target="b3"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="L34" style="endArrow=block;html=1;strokeWidth=2;strokeColor=#444444;" edge="1" parent="1" source="b3" target="b4"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="L45" style="endArrow=block;html=1;strokeWidth=2;strokeColor=#444444;" edge="1" parent="1" source="b4" target="b5"><mxGeometry relative="1" as="geometry" /></mxCell>
+
+        <!-- Feedback loop Learn -> Detect -->
+        <mxCell id="fb" value="retrain / recalibrate" style="endArrow=block;html=1;dashed=1;strokeColor=#854F0B;exitX=1;exitY=0.5;entryX=1;entryY=0.5;fontSize=11;fontColor=#854F0B;" edge="1" parent="1" source="b5" target="b2">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points"><mxPoint x="730" y="705" /><mxPoint x="730" y="255" /></Array>
+          </mxGeometry>
+        </mxCell>
+
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

@@ -1,0 +1,27 @@
+# Aegis configuration. Everything tunable lives here, not in code.
+# Values can be overridden per-run by CLI flags, and OLLAMA_URL / ANALYST_MODEL
+# environment variables still win over this file.
+
+[ollama]
+url = "http://192.168.233.1:11434"   # Ollama endpoint (Windows host from the VM)
+analyst_model = "qwen3:8b"           # triage model; qwen3:4b is faster for testing
+
+[paths]
+bundle = "models/aegis_bundle.joblib"           # offline (UNSW) detector
+live_bundle = "models/aegis_live_bundle.joblib" # live (Suricata) detector
+kb = "kb"                                        # knowledge base
+
+[responder]
+block_conf = 0.80        # min confidence to escalate a block
+ratelimit_conf = 0.60    # min confidence to rate-limit
+escalate_after = 3       # repeat offences from one source before forcing a block
+enforce = false          # false = dry-run (generate nft rules, don't apply)
+allowlist = [            # sources that must NEVER be blocked (capped at alert)
+  "192.168.233.1",       #   the host / gateway
+]
+
+[sensor]
+eve = "/var/log/suricata/eve.json"
+window = 300             # dedup window in seconds
+dedup_by = "src"         # "src" (one incident per host) or "flow"
+

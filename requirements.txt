@@ -1,0 +1,15 @@
+# Aegis — full stack (detector + explainability + LLM analyst + response)
+numpy
+pandas
+scikit-learn
+joblib
+matplotlib
+shap            # per-detection explanations (SHAP)
+requests        # Ollama HTTP API (analyst + embeddings)
+pydantic        # validated incident schema
+rank_bm25       # lexical half of the hybrid knowledge base
+pyarrow         # read NetFlow-V2 parquet
+
+# dev / tests
+pytest
+
