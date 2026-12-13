@@ -36,6 +36,9 @@ Everything runs on your own machine with no cloud dependency. The core research 
    stale, `feedback.py` captures operator corrections, and `train_live.py --feedback` folds them back in.
    `baseline_calibrate.py` re-fits the anomaly model on the deployment network's own normal traffic.
 
+
+[![Architecture diagram of anisbengaji/aegis](https://gitdiagram.com/anisbengaji/aegis/diagram.png)](https://gitdiagram.com/anisbengaji/aegis?utm_source=readme&utm_medium=picture)
+
 ## Repository layout
 
 ```
