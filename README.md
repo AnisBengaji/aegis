@@ -14,7 +14,7 @@ Everything runs on your own machine with no cloud dependency. The core research 
 
 ## Architecture
 
-![Aegis architecture](docs/aegis_pipeline.drawio.png)
+![Aegis architecture](docs/architecture.drawio2.png)
 
 ## How it works
 
