@@ -35,6 +35,8 @@ from rag import KnowledgeBase
 from analyst import Analyst
 from respond import Responder, SETUP_COMMANDS, rollback_commands
 from config import load as load_config
+from dispatch import Dispatcher
+import control
 import metrics
 
 CFG = load_config()
@@ -119,6 +121,14 @@ def main():
     if not pathlib.Path(path).exists():
         raise SystemExit(f"eve.json not found: {path} (is Suricata running / is the path right?)")
 
+    dispatcher = Dispatcher(CFG["dispatch"]["webhook"], CFG["dispatch"]["token"])
+
+    ctl = CFG["control"]
+    if ctl["enabled"]:
+        control.make_server(ctl["port"], ctl["token"],
+                            on_block=lambda s, ttl: responder.apply_block(s, ttl),
+                            on_unblock=lambda s: responder.apply_unblock(s))
+
     metrics_on = False
     if CFG["metrics"]["enabled"] and not a.no_metrics:
         metrics_on = metrics.start(a.metrics_port)
@@ -164,6 +174,13 @@ def main():
             if "Rule-based triage" in inc.summary:
                 metrics.FALLBACK.inc()
             metrics.QUEUE.set(q.qsize())
+            dispatcher.send({"ts": act["ts"], "src_ip": ev["src_ip"], "dest_ip": ev["dest_ip"],
+                             "dest_port": ev["dest_port"], "proto": ev["proto"],
+                             "family": ev.get("predicted_family"),
+                             "severity": inc.severity.value, "mitre_id": inc.mitre_id,
+                             "recommended_action": inc.recommended_action.value,
+                             "confidence": inc.confidence, "tier": act["tier"],
+                             "summary": inc.summary})
             with counts_lock:
                 if hit:
                     counts["cached"] += 1

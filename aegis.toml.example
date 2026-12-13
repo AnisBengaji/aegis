@@ -17,6 +17,8 @@ ratelimit_conf = 0.60    # min confidence to rate-limit
 escalate_after = 3       # repeat offences from one source before forcing a block
 enforce = false          # false = dry-run (generate nft rules, don't apply)
 ttl = 3600               # seconds a block/rate-limit lives before the kernel auto-lifts it
+state = "aegis_state.db" # persistent escalation counts (empty "" = in-memory only)
+offence_window = 86400   # seconds; offences older than this decay off the ladder
 allowlist = [            # sources that must NEVER be blocked (capped at alert)
   "192.168.233.1",       #   the host / gateway
 ]
@@ -26,4 +28,17 @@ eve = "/var/log/suricata/eve.json"
 window = 300             # dedup window in seconds
 dedup_by = "src"         # "src" (one incident per host) or "flow"
 workers = 2              # parallel LLM triage workers
+
+[metrics]
+enabled = true           # expose Prometheus metrics from the sensor
+port = 9109              # /metrics scrape port
+
+[dispatch]
+webhook = ""             # n8n/Shuffle webhook URL; empty = don't dispatch incidents
+token = ""               # sent as X-Aegis-Token with each incident (optional)
+
+[control]
+enabled = false          # expose the /block /unblock endpoint for the workflow to call back
+port = 9110
+token = ""               # shared secret the workflow must send as X-Aegis-Token
 

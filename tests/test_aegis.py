@@ -167,3 +167,32 @@ def test_config_defaults_and_shape():
     assert cfg["responder"]["block_conf"] == 0.80
     assert cfg["sensor"]["dedup_by"] == "src"
     assert "allowlist" in cfg["responder"]
+    assert cfg["control"]["port"] == 9110 and cfg["dispatch"]["webhook"] == ""
+
+
+def test_dispatcher_noop_without_url():
+    from dispatch import Dispatcher
+    assert Dispatcher(url="").send({"x": 1}) is False     # no webhook -> no-op, no crash
+
+
+def test_control_requires_token():
+    import json as _json, urllib.request, urllib.error, control
+    seen = {}
+    srv = control.make_server(0, "secret",
+                              on_block=lambda s, ttl: seen.update(block=s) or True,
+                              on_unblock=lambda s: True)
+    port = srv.socket.getsockname()[1]
+
+    def post(tok):
+        req = urllib.request.Request(f"http://127.0.0.1:{port}/block",
+                                     data=_json.dumps({"source": "1.2.3.4"}).encode(),
+                                     headers={"Content-Type": "application/json",
+                                              **({"X-Aegis-Token": tok} if tok else {})})
+        try:
+            return urllib.request.urlopen(req, timeout=3).status
+        except urllib.error.HTTPError as e:
+            return e.code
+
+    assert post("wrong") == 401 and "block" not in seen          # bad token rejected
+    assert post("secret") == 200 and seen.get("block") == "1.2.3.4"   # good token acts
+    srv.shutdown()

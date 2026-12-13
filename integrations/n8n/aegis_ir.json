@@ -1,0 +1,341 @@
+{
+  "name": "Aegis IR — enrich, ticket, approve, block",
+  "nodes": [
+    {
+      "id": "n_webhook",
+      "name": "Aegis Incident",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "webhookId": "aegis-incident",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "aegis-incident",
+        "responseMode": "onReceived",
+        "options": {}
+      }
+    },
+    {
+      "id": "n_enrich",
+      "name": "Enrich GreyNoise",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        460,
+        300
+      ],
+      "continueOnFail": true,
+      "parameters": {
+        "url": "=https://api.greynoise.io/v3/community/{{ $json.body.src_ip }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "n_thehive",
+      "name": "TheHive Alert",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        680,
+        300
+      ],
+      "continueOnFail": true,
+      "parameters": {
+        "method": "POST",
+        "url": "http://THEHIVE_HOST:9000/api/v1/alert",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer THEHIVE_API_KEY"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ type: 'external', source: 'aegis', sourceRef: String($('Aegis Incident').item.json.body.ts) + '-' + $('Aegis Incident').item.json.body.src_ip, title: 'Aegis: ' + $('Aegis Incident').item.json.body.family + ' from ' + $('Aegis Incident').item.json.body.src_ip, description: $('Aegis Incident').item.json.body.summary, severity: ($('Aegis Incident').item.json.body.severity === 'critical' ? 4 : $('Aegis Incident').item.json.body.severity === 'high' ? 3 : 2), tags: [$('Aegis Incident').item.json.body.mitre_id, $('Aegis Incident').item.json.body.family] }) }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "n_build",
+      "name": "Build Approval",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        900,
+        300
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a1",
+              "name": "message",
+              "type": "string",
+              "value": "=🚨 Aegis incident\nSource {{ $('Aegis Incident').item.json.body.src_ip }} → {{ $('Aegis Incident').item.json.body.dest_ip }}:{{ $('Aegis Incident').item.json.body.dest_port }}\nFamily {{ $('Aegis Incident').item.json.body.family }} · {{ $('Aegis Incident').item.json.body.mitre_id }} · severity {{ $('Aegis Incident').item.json.body.severity }} · confidence {{ $('Aegis Incident').item.json.body.confidence }}\n{{ $('Aegis Incident').item.json.body.summary }}\nGreyNoise: {{ $('Enrich GreyNoise').item.json.classification || 'unknown' }} ({{ $('Enrich GreyNoise').item.json.name || 'n/a' }})\n\n👉 Decide (block / ignore): {{ $execution.resumeUrl }}"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "n_notify",
+      "name": "Notify Discord",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1120,
+        300
+      ],
+      "continueOnFail": true,
+      "parameters": {
+        "method": "POST",
+        "url": "DISCORD_OR_SLACK_WEBHOOK_URL",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ content: $json.message }) }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "n_wait",
+      "name": "Await Decision",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1340,
+        300
+      ],
+      "webhookId": "aegis-decision",
+      "parameters": {
+        "resume": "form",
+        "formTitle": "Aegis — approve response",
+        "formDescription": "Choose how to respond to this incident.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "action",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "block"
+                  },
+                  {
+                    "option": "ignore"
+                  }
+                ]
+              },
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "n_if",
+      "name": "Is Block?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1560,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "cond1",
+              "leftValue": "={{ $json.action }}",
+              "rightValue": "block",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "n_block",
+      "name": "Aegis Block",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1780,
+        200
+      ],
+      "continueOnFail": true,
+      "parameters": {
+        "method": "POST",
+        "url": "http://AEGIS_HOST:9110/block",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Aegis-Token",
+              "value": "CHANGE_ME_CONTROL_TOKEN"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ source: $('Aegis Incident').item.json.body.src_ip, ttl: 3600 }) }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "n_blocked_msg",
+      "name": "Discord Blocked",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2000,
+        200
+      ],
+      "continueOnFail": true,
+      "parameters": {
+        "method": "POST",
+        "url": "DISCORD_OR_SLACK_WEBHOOK_URL",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ content: '✅ Blocked ' + $('Aegis Incident').item.json.body.src_ip + ' for 1h (approved).' }) }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "n_ignored_msg",
+      "name": "Discord Ignored",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1780,
+        400
+      ],
+      "continueOnFail": true,
+      "parameters": {
+        "method": "POST",
+        "url": "DISCORD_OR_SLACK_WEBHOOK_URL",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ content: '🚫 Ignored ' + $('Aegis Incident').item.json.body.src_ip + ' (no action taken).' }) }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Aegis Incident": {
+      "main": [
+        [
+          {
+            "node": "Enrich GreyNoise",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enrich GreyNoise": {
+      "main": [
+        [
+          {
+            "node": "TheHive Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "TheHive Alert": {
+      "main": [
+        [
+          {
+            "node": "Build Approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Approval": {
+      "main": [
+        [
+          {
+            "node": "Notify Discord",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notify Discord": {
+      "main": [
+        [
+          {
+            "node": "Await Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Await Decision": {
+      "main": [
+        [
+          {
+            "node": "Is Block?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Block?": {
+      "main": [
+        [
+          {
+            "node": "Aegis Block",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Discord Ignored",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aegis Block": {
+      "main": [
+        [
+          {
+            "node": "Discord Blocked",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

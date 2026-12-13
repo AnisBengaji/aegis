@@ -22,6 +22,8 @@ DEFAULTS = {
     "sensor": {"eve": "/var/log/suricata/eve.json", "window": 300,
                "dedup_by": "src", "workers": 2},
     "metrics": {"enabled": True, "port": 9109},
+    "dispatch": {"webhook": "", "token": ""},
+    "control": {"enabled": False, "port": 9110, "token": ""},
 }
 
 

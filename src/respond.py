@@ -82,6 +82,21 @@ class Responder:
             n = self._offences[source]
         return "block" if n >= self.escalate_after else tier
 
+    def _run(self, cmd):
+        try:
+            subprocess.run(cmd, shell=True, check=True, capture_output=True)
+            return True
+        except Exception:
+            return False
+
+    def apply_block(self, source, ttl=None):
+        """Apply a block now (explicit, human-approved via the workflow)."""
+        ttl = int(ttl or self.ttl)
+        return self._run(f"nft add element inet aegis blocked {{ {source} timeout {ttl}s }}")
+
+    def apply_unblock(self, source):
+        return self._run(f"nft delete element inet aegis blocked {{ {source} }}")
+
     def _nft(self, tier, source):
         """Add the source to a timeout set; the kernel removes it after ttl."""
         src = source or "<src-ip>"

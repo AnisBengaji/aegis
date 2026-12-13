@@ -19,3 +19,4 @@ aegis_state.db
 feedback.jsonl
 *.db
 aegis_state.db
+aegis.toml
